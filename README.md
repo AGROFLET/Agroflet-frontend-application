@@ -1,4 +1,43 @@
-# AgroFlet Frontend Web Application (`agroflet-frontend-application`)
+<a id="top"></a>
+
+<p align="center">
+  <img src="./readme-banner.svg" alt="AgroFlet — agricultural freight, connected. Animated delivery truck between dispatch and delivery." width="100%">
+</p>
+
+<h1 align="center">AgroFlet Frontend Web Application</h1>
+
+<p align="center">
+  <strong>Visibility, control and traceability for agricultural transport in Peru.</strong><br>
+  <code>agroflet-frontend-application</code> · Sprint 2 (TB1)
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Vue-3.5-42b883?style=flat-square&amp;logo=vuedotjs&amp;logoColor=white" alt="Vue 3.5">
+  <img src="https://img.shields.io/badge/Vite-8-646cff?style=flat-square&amp;logo=vite&amp;logoColor=white" alt="Vite 8">
+  <img src="https://img.shields.io/badge/Architecture-DDD-166534?style=flat-square" alt="DDD architecture">
+  <img src="https://img.shields.io/badge/Languages-EN%20%2F%20ES-2563eb?style=flat-square" alt="English and Spanish">
+</p>
+
+<p align="center">
+  <a href="https://agroflet-frontend-application.vercel.app"><strong>🚀 Live application</strong></a> ·
+  <a href="https://agroflet.github.io/Agroflet-frontend-application/"><strong>🌐 GitHub Pages</strong></a> ·
+  <a href="#running-the-project"><strong>⚡ Run locally</strong></a> ·
+  <a href="#documentation"><strong>📚 Documentation</strong></a>
+</p>
+
+---
+
+## Explore the Project
+
+| 🚚 Product | ⚡ Getting started | 🧩 Technical reference |
+|:--|:--|:--|
+| [Overview](#overview) · [Goals](#goals) | [Run locally](#running-the-project) | [Tech stack](#tech-stack) |
+| [Features by role](#features-by-role) | [Demo accounts](#demo-accounts) | [Project structure](#project-structure-ddd-oriented) |
+| [Languages & accessibility](#internationalization-and-accessibility) | [Environment variables](#environment-variables) | [Bounded contexts](#bounded-contexts) · [Layers](#layer-responsibilities) |
+| [Team](#team) · [License](#license) | [Deployment](#deployment) | [Routes](#routes) · [Fake API](#fake-api-json-server) |
+| [Documentation](#documentation) | [Vercel](#vercel) · [GitHub Pages](#github-pages) | [Development practices](#recommended-development-practices) |
+
+---
 
 ## Overview
 AgroFlet is a Peruvian startup that improves the visibility, control and traceability of the land transport of
@@ -19,6 +58,8 @@ Version `1.0.0` corresponds to **Sprint 2 (TB1)**: first version of the web appl
 <https://agroflet-frontend-application.vercel.app/api/v1>), also published on GitHub Pages at
 <https://agroflet.github.io/Agroflet-frontend-application/>. See [Deployment](#deployment).
 
+---
+
 ## Goals
 - Support the core business process (shipment lifecycle `planned → in_transit → delivered | cancelled`) and its
   supporting processes (authentication, fleet resources, tracking, incidents and notifications).
@@ -26,60 +67,7 @@ Version `1.0.0` corresponds to **Sprint 2 (TB1)**: first version of the web appl
 - Provide a responsive, accessible (a11y) and internationalized (i18n: `en-US` default, `es-419`) experience consistent
   with the AgroFlet landing page and style guide.
 
-## Tech Stack
-| Concern | Technology |
-|:--|:--|
-| Framework | Vue 3.5 (Composition API, `<script setup>`) |
-| Build tool | Vite 8 |
-| State management / application services | Pinia 4 (setup stores) |
-| Routing | Vue Router 5 (lazy-loaded routes, global guard) |
-| Internationalization | Vue I18n 11 (`en`, `es`) |
-| UI components | PrimeVue 5 with the Material preset customized with the AgroFlet palette, PrimeFlex 4, PrimeIcons 8 |
-| HTTP client | Axios 1 (`BaseApi` + `BaseEndpoint`) |
-| Maps (third-party service) | Leaflet 1.9 with OpenStreetMap tiles |
-| Mock API | `json-server` 0.17 |
-| Hosting | Vercel: static build plus a Vercel Function that serves the Fake API (`vercel.json`, `api/index.js`), with its data in Upstash Redis; GitHub Pages: static build published by GitHub Actions |
-
-## Project Structure (DDD-Oriented)
-```text
-src/
-  iam/                       # IAM: accounts, roles, session, profile, password recovery
-    domain/model/            # User, UserType, SignIn/SignUp/UpdateProfile/ChangePassword commands, password policy
-    application/             # useIamStore
-    infrastructure/          # IamApi, assemblers, session storage, interceptor, authentication guard
-    presentation/            # sign-in, sign-up, password recovery/reset, profile settings, sign-out
-  fleet/                     # Fleet resources: vehicles and drivers
-  shipments/                 # Core domain: shipments, locations, status history, filters
-  tracking/                  # Planned route and reported positions (Leaflet map)
-  incidents/                 # Route incidents, ETA recalculation and notifications
-  shared/                    # BaseApi, BaseEndpoint, layout, shared components and views
-  locales/                   # en.json, es.json
-  i18n.js, router.js, pinia.js, main.js, app.vue, style.css
-server/                      # Fake API (json-server): db.json, routes.json, start.sh
-api/                         # Vercel Function that serves the Fake API in the deployed application
-.github/workflows/           # GitHub Actions workflow that publishes the application on GitHub Pages
-docs/                        # User stories (RTM), ADRs, class diagram, Fake API OpenAPI, Sprint 2 report
-vercel.json                  # Vercel build, Fake API route and single-page application fallback
-```
-
-## Bounded Contexts
-| Bounded context | Responsibility | Main elements |
-|:--|:--|:--|
-| IAM: Identity & Access Management (`iam`) | Sign-up, sign-in, sign-out, password recovery and change, profile and preferred language, route protection by role | `User`, `useIamStore`, `IamApi`, `authenticationGuard`, `iamInterceptor` |
-| Fleet & Resource Management (`fleet`) | Vehicles and drivers of each dispatcher, availability and reservation of resources | `Vehicle`, `Driver`, `useFleetStore`, `FleetApi` |
-| Shipment & Dispatch Operations, core (`shipments`) | Shipment registration, lifecycle transitions, status history, active operations, history with filters and search | `Shipment`, `Location`, `StatusChange`, `ShipmentFilter`, `useShipmentsStore`, `ShipmentsApi` |
-| Real-Time Tracking & Route Telemetry (`tracking`) | Planned route and positions reported by the dispatcher (date, source, demo flag, stale detection) | `ReportedPosition`, `PlannedRoute`, `useTrackingStore`, `TrackingApi`, `ShipmentMap` |
-| Incident, Alert & Audit Management (`incidents`) | Incidents with idempotency key, one-time ETA recalculation, notifications per participant without duplicates | `Incident`, `Notification`, `useIncidentsStore`, `useNotificationsStore`, `IncidentsApi` |
-| Shared (`shared`) | Cross-context infrastructure and presentation | `BaseApi`, `BaseEndpoint`, `Layout`, `LanguageSwitcher`, `PageHeader`, `EmptyState` |
-
-## Layer Responsibilities
-- **Domain**: business concepts and invariants as plain JavaScript classes (no Vue, no HTTP). Example: `Shipment.startTransit()`
-  only accepts a `planned` shipment and `Shipment.validateForCreation(vehicle)` rejects a weight that exceeds the vehicle capacity.
-- **Application**: Pinia stores orchestrate use cases across entities and infrastructure. Example: `createShipment`
-  validates, checks availability, creates the shipment, reserves vehicle and driver, records the status history and
-  notifies participants, rolling back when the reservation fails.
-- **Infrastructure**: API clients extend `BaseApi`, endpoints use `BaseEndpoint`, and assemblers map resources to entities.
-- **Presentation**: views and components render state and call store actions; they never call Axios directly.
+---
 
 ## Features by Role
 | Feature | Dispatcher | Buyer |
@@ -93,6 +81,8 @@ vercel.json                  # Vercel build, Fake API route and single-page appl
 | Notifications for incidents and status changes, mark as read | ✓ | ✓ |
 | Vehicles and drivers management | ✓ | |
 | Profile, preferred language and password change | ✓ | ✓ |
+
+---
 
 ## Running the Project
 
@@ -148,6 +138,83 @@ All demo accounts use the password `Agroflet2026`.
 
 Segment access from the landing page: `/iam/sign-in?segment=dispatcher|buyer` and `/iam/sign-up?segment=dispatcher|buyer`.
 
+---
+
+## Tech Stack
+| Concern | Technology |
+|:--|:--|
+| Framework | Vue 3.5 (Composition API, `<script setup>`) |
+| Build tool | Vite 8 |
+| State management / application services | Pinia 4 (setup stores) |
+| Routing | Vue Router 5 (lazy-loaded routes, global guard) |
+| Internationalization | Vue I18n 11 (`en`, `es`) |
+| UI components | PrimeVue 5 with the Material preset customized with the AgroFlet palette, PrimeFlex 4, PrimeIcons 8 |
+| HTTP client | Axios 1 (`BaseApi` + `BaseEndpoint`) |
+| Maps (third-party service) | Leaflet 1.9 with OpenStreetMap tiles |
+| Mock API | `json-server` 0.17 |
+| Hosting | Vercel: static build plus a Vercel Function that serves the Fake API (`vercel.json`, `api/index.js`), with its data in Upstash Redis; GitHub Pages: static build published by GitHub Actions |
+
+---
+
+## Project Structure (DDD-Oriented)
+
+<details>
+<summary><strong>View the directory layout</strong></summary>
+
+```text
+src/
+  iam/                       # IAM: accounts, roles, session, profile, password recovery
+    domain/model/            # User, UserType, SignIn/SignUp/UpdateProfile/ChangePassword commands, password policy
+    application/             # useIamStore
+    infrastructure/          # IamApi, assemblers, session storage, interceptor, authentication guard
+    presentation/            # sign-in, sign-up, password recovery/reset, profile settings, sign-out
+  fleet/                     # Fleet resources: vehicles and drivers
+  shipments/                 # Core domain: shipments, locations, status history, filters
+  tracking/                  # Planned route and reported positions (Leaflet map)
+  incidents/                 # Route incidents, ETA recalculation and notifications
+  shared/                    # BaseApi, BaseEndpoint, layout, shared components and views
+  locales/                   # en.json, es.json
+  i18n.js, router.js, pinia.js, main.js, app.vue, style.css
+server/                      # Fake API (json-server): db.json, routes.json, start.sh
+api/                         # Vercel Function that serves the Fake API in the deployed application
+.github/workflows/           # GitHub Actions workflow that publishes the application on GitHub Pages
+docs/                        # User stories (RTM), ADRs, class diagram, Fake API OpenAPI, Sprint 2 report
+vercel.json                  # Vercel build, Fake API route and single-page application fallback
+```
+
+</details>
+
+---
+
+## Bounded Contexts
+
+<details>
+<summary><strong>Explore the six bounded contexts</strong></summary>
+
+| Bounded context | Responsibility | Main elements |
+|:--|:--|:--|
+| IAM: Identity & Access Management (`iam`) | Sign-up, sign-in, sign-out, password recovery and change, profile and preferred language, route protection by role | `User`, `useIamStore`, `IamApi`, `authenticationGuard`, `iamInterceptor` |
+| Fleet & Resource Management (`fleet`) | Vehicles and drivers of each dispatcher, availability and reservation of resources | `Vehicle`, `Driver`, `useFleetStore`, `FleetApi` |
+| Shipment & Dispatch Operations, core (`shipments`) | Shipment registration, lifecycle transitions, status history, active operations, history with filters and search | `Shipment`, `Location`, `StatusChange`, `ShipmentFilter`, `useShipmentsStore`, `ShipmentsApi` |
+| Real-Time Tracking & Route Telemetry (`tracking`) | Planned route and positions reported by the dispatcher (date, source, demo flag, stale detection) | `ReportedPosition`, `PlannedRoute`, `useTrackingStore`, `TrackingApi`, `ShipmentMap` |
+| Incident, Alert & Audit Management (`incidents`) | Incidents with idempotency key, one-time ETA recalculation, notifications per participant without duplicates | `Incident`, `Notification`, `useIncidentsStore`, `useNotificationsStore`, `IncidentsApi` |
+| Shared (`shared`) | Cross-context infrastructure and presentation | `BaseApi`, `BaseEndpoint`, `Layout`, `LanguageSwitcher`, `PageHeader`, `EmptyState` |
+
+</details>
+
+---
+
+## Layer Responsibilities
+- **Domain**: business concepts and invariants as plain JavaScript classes (no Vue, no HTTP). Example: `Shipment.startTransit()`
+  only accepts a `planned` shipment and `Shipment.validateForCreation(vehicle)` rejects a weight that exceeds the vehicle capacity.
+- **Application**: Pinia stores orchestrate use cases across entities and infrastructure. Example: `createShipment`
+  validates, checks availability, creates the shipment, reserves vehicle and driver, records the status history and
+  notifies participants, rolling back when the reservation fails.
+- **Infrastructure**: API clients extend `BaseApi`, endpoints use `BaseEndpoint`, and assemblers map resources to entities.
+- **Presentation**: views and components render state and call store actions; they never call Axios directly.
+
+---
+
 ## Environment Variables
 Environment files included: `.env.development` and `.env.production` (typed in `vite-env.d.ts`).
 
@@ -171,7 +238,13 @@ Fake API served by the Vercel Function on its own domain, so no CORS configurati
 replaces it with the full URL of that Fake API (see [GitHub Pages](#github-pages)). When the RESTful API (ASP.NET Core)
 is deployed, replace both with the public URL of that API.
 
+---
+
 ## Routes
+
+<details>
+<summary><strong>View application routes and access rules</strong></summary>
+
 | Path | View | Access |
 |:--|:--|:--|
 | `/iam/sign-in`, `/iam/sign-up` | Sign in / sign up (optional `?segment=dispatcher\|buyer`) | Guests |
@@ -188,6 +261,10 @@ is deployed, replace both with the public URL of that API.
 
 The global guard (`authenticationGuard`) restores the session, redirects anonymous users to sign-in (keeping the
 `redirect` query), keeps signed-in users away from guest pages and checks `meta.roles`.
+
+</details>
+
+---
 
 ## Fake API (`json-server`)
 - Data lives in `server/db.json`: users, locations, vehicles, drivers, shipments, status-changes, positions, incidents,
@@ -218,6 +295,8 @@ The global guard (`authenticationGuard`) restores the session, redirects anonymo
   seed per instance, whose changes are lost whenever another instance answers. The Fake API also answers requests from
   other origins (`json-server` enables CORS by default), which the copy on GitHub Pages relies on. It is public and its
   data is shared by every visitor, so the sign-up form asks visitors not to use a real password or personal data.
+
+---
 
 ## Deployment
 The application is deployed on **Vercel** at <https://agroflet-frontend-application.vercel.app>, together with its Fake
@@ -272,6 +351,8 @@ Pushing a change to `.github/workflows/` requires a GitHub token with the `workf
 for that reason, sign in again through the browser (in WebStorm, *Settings > Version Control > GitHub*) or use a
 personal access token that includes `workflow`.
 
+---
+
 ## Internationalization and Accessibility
 - English (`en-US`) is the default language and Latin American Spanish (`es-419`) is available from the header or the
   profile. The preference is stored per account and in the browser, and `<html lang>` follows the selected language.
@@ -279,6 +360,8 @@ personal access token that includes `workflow`.
 - Every status is shown with icon, text and color; forms use visible labels (`for`/`input-id`, `aria-labelledby` for
   selects), validation messages are announced (`role="alert"`), icon-only buttons have `aria-label`, there is a
   skip link, focus is visible and animations respect `prefers-reduced-motion`.
+
+---
 
 ## Documentation
 - `docs/user-stories.md`: user stories in scope and Requirement Traceability Matrix (RTM).
@@ -289,6 +372,8 @@ personal access token that includes `workflow`.
 - `docs/sprint-2-report.md`: Chapter V updates and section 5.2.2 (Sprint 2) of the project report, in Spanish.
 - `CHANGELOG.md`: release notes.
 
+---
+
 ## Recommended Development Practices
 - Keep each feature inside its bounded context; move code to `shared` only when it is truly cross-context.
 - Preserve layer boundaries: presentation calls stores, stores call API clients, API clients extend `BaseApi`.
@@ -296,8 +381,14 @@ personal access token that includes `workflow`.
   Semantic Versioning.
 - Add every user-facing text to both `src/locales/en.json` and `src/locales/es.json`.
 
+---
+
 ## Team
 AgroFlet Development Team (NexaWeb) · Software Engineering · UPC · 1ASI0730 Aplicaciones Web.
 
+---
+
 ## License
 See `LICENSE.md`.
+
+<p align="center"><a href="#top">↑ Back to top</a></p>

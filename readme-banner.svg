@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">AgroFlet — Agricultural freight, connected.</title>
+  <desc id="desc">A green delivery truck travels between agricultural fields and a wholesale destination. Visibility, control and traceability for agricultural transport in Peru.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#092e25"/><stop offset="1" stop-color="#15523d"/></linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern>
+    <clipPath id="clip"><rect width="1200" height="340" rx="24"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; }
+    .truck { animation: travel 9s ease-in-out infinite; }
+    .signal { transform-box: fill-box; transform-origin: center; animation: pulse 3s ease-out infinite; }
+    .road { animation: road 1.8s linear infinite; }
+    @keyframes travel { 0%,100% {transform:translateX(0)} 50% {transform:translateX(120px)} }
+    @keyframes pulse { 0%,100% {opacity:.3;transform:scale(.85)} 50% {opacity:.8;transform:scale(1.18)} }
+    @keyframes road { to {stroke-dashoffset:48} }
+    @media (prefers-reduced-motion: reduce) { .truck,.signal,.road {animation:none} }
+  </style>
+  <g clip-path="url(#clip)">
+    <rect width="1200" height="340" fill="url(#bg)"/>
+    <rect width="1200" height="340" fill="url(#grid)"/>
+    <circle cx="1110" cy="40" r="175" fill="#86efac" opacity=".04"/>
+    <rect x="48" y="36" width="218" height="28" rx="14" fill="#b8ee93"/>
+    <text x="157" y="55" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2" fill="#103c2c">PERU · AGRICULTURAL LOGISTICS</text>
+    <text x="46" y="140" fill="#fff" font-size="68" font-weight="700" letter-spacing="-3">Agro<tspan fill="#b8ee93">Flet</tspan></text>
+    <text x="49" y="179" fill="#edf7ed" font-size="23">Agricultural freight, connected.</text>
+    <text x="49" y="213" fill="#b6d3c5" font-size="16">Visibility. Control. Traceability.</text>
+    <text x="49" y="266" fill="#b8ee93" font-size="12" letter-spacing="2">FRONTEND WEB APPLICATION</text>
+    <text x="49" y="291" fill="#b6d3c5" font-size="13">Vue 3 + Vite / Domain-driven design</text>
+    <path d="M650 245Q740 170 815 230T1200 198V340H650Z" fill="#216444"/>
+    <path d="M680 270Q835 208 960 261T1250 243V340H680Z" fill="#34794b"/>
+    <path d="M700 297L800 258M765 310L865 268M850 314L925 279" stroke="#86bc65" stroke-width="3" opacity=".35"/>
+    <path d="M715 135Q890 40 1090 135" fill="none" stroke="#b8ee93" stroke-opacity=".45" stroke-width="2" stroke-dasharray="5 7"/>
+    <g fill="#b8ee93">
+      <circle class="signal" cx="715" cy="135" r="22" fill="none" stroke="#b8ee93" stroke-width="2"/>
+      <circle cx="715" cy="135" r="6"/>
+      <circle class="signal" cx="1090" cy="135" r="22" fill="none" stroke="#b8ee93" stroke-width="2"/>
+      <circle cx="1090" cy="135" r="6"/>
+    </g>
+    <text x="715" y="180" text-anchor="middle" fill="#e4f0e8" font-size="12" letter-spacing="2">DISPATCH</text>
+    <text x="1090" y="180" text-anchor="middle" fill="#e4f0e8" font-size="12" letter-spacing="2">DELIVERY</text>
+    <path d="M640 301H1200" stroke="#12372d" stroke-width="45"/>
+    <path class="road" d="M640 307H1248" stroke="#c5d7bd" stroke-opacity=".55" stroke-width="2" stroke-dasharray="24 24"/>
+    <g class="truck">
+      <ellipse cx="838" cy="285" rx="101" ry="9" fill="#092e25" opacity=".4"/>
+      <rect x="755" y="220" width="111" height="54" rx="6" fill="#b8ee93"/>
+      <path d="M869 234H902L927 257V274H869Z" fill="#f1f6e7"/>
+      <path d="M879 241H899L914 256H879Z" fill="#23634e"/>
+      <rect x="751" y="270" width="179" height="9" rx="3" fill="#729d69"/>
+      <rect x="919" y="261" width="8" height="5" rx="2" fill="#ffda80"/>
+      <text x="810" y="251" text-anchor="middle" fill="#164932" font-weight="700" font-size="15">AgroFlet</text>
+      <g fill="#102e26" stroke="#e3ecd8" stroke-width="4"><circle cx="779" cy="279" r="12"/><circle cx="902" cy="279" r="12"/></g>
+      <g fill="#8bac87"><circle cx="779" cy="279" r="4"/><circle cx="902" cy="279" r="4"/></g>
+    </g>
+  </g>
+</svg>
