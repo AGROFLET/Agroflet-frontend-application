@@ -2,47 +2,9 @@ import {defineStore} from 'pinia';
 import {computed,ref} from 'vue';
 import {FleetApi} from '../infrastructure/fleet-api.js';
 import {VehicleAssembler} from '../infrastructure/vehicle.assembler.js';
-
-    /**
-     * Loads the vehicles of the signed-in dispatcher (TS09).
-     * @returns {Promise<void>}
-     */
-    async function fetchVehicles() {
-        try {
-            const response = await fleetApi.getVehicles({dispatcherId: iamStore.currentUserId});
-            vehicles.value = VehicleAssembler.toEntitiesFromResponse(response);
-            vehiclesLoaded.value = true;
-        } catch (error) {
-            errors.value.push(error);
-            vehiclesLoaded.value = true;
-        }
-    }
-
-    /**
-     * Loads every vehicle referenced by shipments (needed by buyers to read plates in their shipments).
-     * @param {number[]} ids - Vehicle identifiers.
-     * @returns {Promise<import('../domain/model/vehicle.entity.js').Vehicle[]>} Vehicles found.
-     */
-    async function fetchVehiclesByIds(ids) {
-        const uniqueIds = [...new Set(ids.filter(id => id != null))];
-        if (!uniqueIds.length) return [];
-        try {
-            const response = await fleetApi.getVehicles({id: uniqueIds});
-            return VehicleAssembler.toEntitiesFromResponse(response);
-        } catch (error) {
-            errors.value.push(error);
-            return [];
-        }
-    }
-
-    /**
-     * @param {number|string} id - Vehicle identifier.
-     * @returns {import('../domain/model/vehicle.entity.js').Vehicle|undefined} Vehicle in state.
-     */
-    function getVehicleById(id) {
-        return vehicles.value.find(vehicle => vehicle.id === Number(id));
-    }
-
+import {DriverAssembler} from '../infrastructure/driver.assembler.js';
+import useIamStore from '../../iam/application/iam.store.js';
+import {apiErrorCode} from '../../shared/infrastructure/base-api.js';
     /**
      * Registers a vehicle (US05). Rejects duplicated plates in the dispatcher scope and invalid data.
      * @param {import('../domain/model/vehicle.entity.js').Vehicle} vehicle - New vehicle.
