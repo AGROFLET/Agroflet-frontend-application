@@ -1,30 +1,16 @@
-import {defineStore} from "pinia";
-import {ref} from "vue";
-import {IncidentsApi} from "../infrastructure/incidents-api.js";
-import {IncidentAssembler} from "../infrastructure/incident.assembler.js";
-import {NotificationType} from "../domain/model/notification.entity.js";
-import useIamStore from "../../iam/application/iam.store.js";
-import useShipmentsStore from "../../shipments/application/shipments.store.js";
-import useNotificationsStore from "./notifications.store.js";
-
-const incidentsApi = new IncidentsApi();
-
-/**
- * Result of an incident use case.
- * @typedef {{ok: boolean, errorCode?: string, incident?: import('../domain/model/incident.entity.js').Incident,
- *            duplicated?: boolean}} IncidentResult
- */
-
-/**
- * Application service store for route incidents (US13, US14).
- * Registering an incident triggers the ETA recalculation policy and the incident alerts (US19).
- *
- * @returns {Object} Store state and actions.
- */
-const useIncidentsStore = defineStore('incidents', () => {
-    const iamStore = useIamStore();
-
-    /** @type {import('vue').Ref<Object<number, import('../domain/model/incident.entity.js').Incident[]>>} */
+import {defineStore} from 'pinia';
+import {ref} from 'vue';
+import {IncidentsApi} from '../infrastructure/incidents-api.js';
+import {IncidentAssembler} from '../infrastructure/incident.assembler.js';
+import useShipmentsStore from '../../shipments/application/shipments.store.js';
+import useNotificationsStore from './notifications.store.js';
+import {apiErrorCode} from '../../shared/infrastructure/base-api.js';
+const api=new IncidentsApi();
+const useIncidentsStore=defineStore('incidents',()=>{
+    const incidentsByShipment=ref({}),errors=ref([]);let generation=0;
+    async function fetchIncidents(id){const g=generation;try{const list=IncidentAssembler.toEntitiesFromResponse(await api.getIncidents({shipmentId:id}));if(g===generation)incidentsByShipment.value={...incidentsByShipment.value,[id]:list};return list;}catch(e){errors.value.push(e);return [];}}
+    async function registerIncident(shipment,incident){
+        if(!shipment.acceptsTravelEvents)return {ok:false,errorCode:'not-in-transit'};
     const incidentsByShipment = ref({});
     /** @type {import('vue').Ref<Error[]>} */
     const errors = ref([]);
