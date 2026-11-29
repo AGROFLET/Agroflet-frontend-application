@@ -9,45 +9,10 @@ const api=new FleetApi();
 const useFleetStore=defineStore('fleet',()=>{
     const iamStore=useIamStore(),vehicles=ref([]),drivers=ref([]),vehiclesLoaded=ref(false),driversLoaded=ref(false),errors=ref([]);let generation=0;
     const availableVehicles=computed(()=>vehicles.value.filter(v=>v.isAvailable)),availableDrivers=computed(()=>drivers.value.filter(d=>d.isAvailable));
-                return {ok: false, errorCode: 'capacity-locked'};
-            }
-            if (current.plate !== vehicle.plate) {
-                const duplicated = await fleetApi.getVehicles({dispatcherId: iamStore.currentUserId, plate: vehicle.plate});
-                if (VehicleAssembler.toEntitiesFromResponse(duplicated).length) return {ok: false, errorCode: 'plate-duplicated'};
-            }
-            const response = await fleetApi.patchVehicle(vehicle.id, VehicleAssembler.toResourceFromEntity(vehicle));
-            const updated = VehicleAssembler.toEntityFromResource(response.data);
-            const index = vehicles.value.findIndex(item => item.id === updated.id);
-            if (index !== -1) vehicles.value[index] = updated;
-            return {ok: true};
-        } catch (error) {
-            errors.value.push(error);
-            return {ok: false, errorCode: 'network'};
-        }
-    }
-
-    /**
-     * Loads the drivers of the signed-in dispatcher (TS11).
-     * @returns {Promise<void>}
-     */
-    async function fetchDrivers() {
-        try {
-            const response = await fleetApi.getDrivers({dispatcherId: iamStore.currentUserId});
-            drivers.value = DriverAssembler.toEntitiesFromResponse(response);
-            driversLoaded.value = true;
-        } catch (error) {
-            errors.value.push(error);
-            driversLoaded.value = true;
-        }
-    }
-
-    /**
-     * Registers a driver (US07). Rejects duplicated DNI in the dispatcher scope.
-     * @param {import('../domain/model/driver.entity.js').Driver} driver - New driver.
-     * @returns {Promise<FleetResult>} Result.
-     */
-    async function addDriver(driver) {
-        const [firstError] = driver.validate();
+    const getVehicleById=id=>vehicles.value.find(v=>v.id===Number(id));
+    function upsert(list,item){const i=list.value.findIndex(x=>x.id===item.id);if(i<0)list.value.push(item);else list.value[i]=item;}
+    async function fetchVehicles(){const g=generation;try{const res=await api.getVehicles({dispatcherId:iamStore.currentUserId});if(g===generation)vehicles.value=VehicleAssembler.toEntitiesFromResponse(res);}catch(e){errors.value.push(e);}finally{if(g===generation)vehiclesLoaded.value=true;}}
+    async function fetchDrivers(){const g=generation;try{const res=await api.getDrivers({dispatcherId:iamStore.currentUserId});if(g===generation)drivers.value=DriverAssembler.toEntitiesFromResponse(res);}catch(e){errors.value.push(e);}finally{if(g===generation)driversLoaded.value=true;}}
         if (firstError) return {ok: false, errorCode: firstError};
         try {
             const duplicated = await fleetApi.getDrivers({dispatcherId: iamStore.currentUserId, dni: driver.dni});
