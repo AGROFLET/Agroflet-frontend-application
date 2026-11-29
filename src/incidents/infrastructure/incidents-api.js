@@ -1,35 +1,7 @@
-import {BaseApi} from "../../shared/infrastructure/base-api.js";
-import {BaseEndpoint} from "../../shared/infrastructure/base-endpoint.js";
-
-const incidentsEndpointPath = import.meta.env.VITE_INCIDENTS_ENDPOINT_PATH;
-const notificationsEndpointPath = import.meta.env.VITE_NOTIFICATIONS_ENDPOINT_PATH;
-
-/**
- * Infrastructure gateway for Incident, Alert & Audit Management endpoints (TS07, TS08, TS15, TS16).
- *
- * @class IncidentsApi
- * @extends BaseApi
- */
+import {BaseApi} from '../../shared/infrastructure/base-api.js';
 export class IncidentsApi extends BaseApi {
-    #incidentsEndpoint;
-    #notificationsEndpoint;
-
-    /** Creates endpoint clients for incidents and notifications. */
-    constructor() {
-        super();
-        this.#incidentsEndpoint = new BaseEndpoint(this, incidentsEndpointPath);
-        this.#notificationsEndpoint = new BaseEndpoint(this, notificationsEndpointPath);
-    }
-
-    /**
-     * @param {Object} params - Filters (shipmentId, idempotencyKey).
-     * @returns {Promise<import('axios').AxiosResponse>} Incidents response sorted by occurredAt desc.
-     */
-    getIncidents(params) {
-        return this.#incidentsEndpoint.getAll({...params, _sort: 'occurredAt', _order: 'desc'});
-    }
-
-    /**
+    getIncidents(params){return this.http.get('/incidents',{params:{...params,_sort:'occurredAt',_order:'desc'}});}
+    createIncident(resource){return this.http.post(`/shipments/${resource.shipmentId}/incidents`,resource);}
      * @param {Object} resource - Incident resource.
      * @returns {Promise<import('axios').AxiosResponse>} Created incident response.
      */
