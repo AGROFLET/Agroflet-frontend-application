@@ -8,42 +8,12 @@ const useNotificationsStore=defineStore('notifications',()=>{
     const iamStore=useIamStore(),notifications=ref([]),notificationsLoaded=ref(false),errors=ref([]);
     const unreadCount=computed(()=>notifications.value.filter(n=>!n.isRead).length);let timer=null,seq=0;
     async function fetchNotifications(){
-    async function fetchNotifications() {
-        if (!iamStore.currentUserId) return;
-        try {
-            const response = await incidentsApi.getNotifications({recipientId: iamStore.currentUserId});
-            notifications.value = NotificationAssembler.toEntitiesFromResponse(response);
-        } catch (error) {
-            errors.value.push(error);
-        } finally {
-            notificationsLoaded.value = true;
-        }
+        const actor=iamStore.currentUserId;if(!actor)return;const request=++seq;
+        try{const res=await api.getNotifications({recipientId:actor});if(request===seq&&actor===iamStore.currentUserId)notifications.value=NotificationAssembler.toEntitiesFromResponse(res);}
+        catch(e){if(request===seq)errors.value.push(e);}finally{if(request===seq)notificationsLoaded.value=true;}
     }
-
-    /**
-     * Marks a notification as read; repeating the action keeps the first read date (TS16).
-     * @param {import('../domain/model/notification.entity.js').Notification} notification - Notification.
-     * @returns {Promise<void>}
-     */
-    async function markAsRead(notification) {
-        if (notification.isRead) return;
-        try {
-            const response = await incidentsApi.patchNotification(notification.id, {isRead: true, readAt: new Date().toISOString()});
-            const updated = NotificationAssembler.toEntityFromResource(response.data);
-            const index = notifications.value.findIndex(item => item.id === updated.id);
-            if (index !== -1) notifications.value[index] = updated;
-        } catch (error) {
-            errors.value.push(error);
-        }
-    }
-
-    /** Marks every unread notification as read. */
-    async function markAllAsRead() {
-        await Promise.all(notifications.value.filter(item => !item.isRead).map(item => markAsRead(item)));
-    }
-
-    /**
-     * Publishes one notification per recipient for a domain event, skipping recipients that already have it.
+    async function markAsRead(n){if(n.isRead)return;const actor=iamStore.currentUserId;try{const updated=NotificationAssembler.toEntityFromResource((await api.markAsRead(n.id)).data);if(actor!==iamStore.currentUserId)return;seq++;const i=notifications.value.findIndex(x=>x.id===updated.id);if(i>=0)notifications.value[i]=updated;}catch(e){errors.value.push(e);}}
+    async function markAllAsRead(){await Promise.all(notifications.value.filter(n=>!n.isRead).map(markAsRead));await fetchNotifications();}
      * @param {Object} event - Domain event.
      * @param {string} event.type - Notification type.
      * @param {string} event.eventKey - Unique event key.
