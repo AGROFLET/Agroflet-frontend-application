@@ -17,47 +17,9 @@ const useFleetStore=defineStore('fleet',()=>{
     async function findVehicleById(id){try{return VehicleAssembler.toEntityFromResource((await api.getVehicleById(id)).data);}catch{return null;}}
     async function findDriverById(id){try{return DriverAssembler.toEntityFromResource((await api.getDriverById(id)).data);}catch{return null;}}
     async function addVehicle(v){const [first]=v.validate();if(first)return {ok:false,errorCode:first};try{if(VehicleAssembler.toEntitiesFromResponse(await api.getVehicles({dispatcherId:iamStore.currentUserId,plate:v.plate})).length)return {ok:false,errorCode:'plate-duplicated'};const body=VehicleAssembler.toResourceFromEntity(v);delete body.status;const item=VehicleAssembler.toEntityFromResource((await api.createVehicle(body)).data);upsert(vehicles,item);return {ok:true};}catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}}
-        }
-    }
-
-    /**
-     * Re-reads both resources to confirm they are still available right before a reservation (US08, US09).
-     * @param {number} vehicleId - Vehicle identifier.
-     * @param {number} driverId - Driver identifier.
-     * @returns {Promise<FleetResult>} Result with resource-unavailable when one is taken.
-     */
-    async function checkAvailability(vehicleId, driverId) {
-        const [vehicle, driver] = await Promise.all([findVehicleById(vehicleId), findDriverById(driverId)]);
-        if (!vehicle || !vehicle.isAvailable) return {ok: false, errorCode: 'vehicle-unavailable'};
-        if (!driver || !driver.isAvailable) return {ok: false, errorCode: 'driver-unavailable'};
-        return {ok: true};
-    }
-
-    /**
-     * Sets the operational status of the resources held by a shipment and refreshes local state.
-     * @param {number} vehicleId - Vehicle identifier.
-     * @param {string} vehicleStatus - New vehicle status.
-     * @param {number} driverId - Driver identifier.
-     * @param {string} driverStatus - New driver status.
-     * @returns {Promise<void>}
-     */
-    async function setResourcesStatus(vehicleId, vehicleStatus, driverId, driverStatus) {
-        const updatedAt = new Date().toISOString();
-        const [vehicleResponse, driverResponse] = await Promise.all([
-            fleetApi.patchVehicle(vehicleId, {status: vehicleStatus, updatedAt}),
-            fleetApi.patchDriver(driverId, {status: driverStatus, updatedAt})
-        ]);
-        const vehicle = VehicleAssembler.toEntityFromResource(vehicleResponse.data);
-        const driver = DriverAssembler.toEntityFromResource(driverResponse.data);
-        const vehicleIndex = vehicles.value.findIndex(item => item.id === vehicle.id);
-        if (vehicleIndex !== -1) vehicles.value[vehicleIndex] = vehicle;
-        const driverIndex = drivers.value.findIndex(item => item.id === driver.id);
-        if (driverIndex !== -1) drivers.value[driverIndex] = driver;
-    }
-
-    /** Reserves vehicle and driver for a planned shipment. */
-    const reserveResources = (vehicleId, driverId) =>
-        setResourcesStatus(vehicleId, VehicleStatus.RESERVED, driverId, DriverStatus.ASSIGNED);
+    async function updateVehicle(v){const [first]=v.validate();if(first)return {ok:false,errorCode:first};try{const duplicates=VehicleAssembler.toEntitiesFromResponse(await api.getVehicles({dispatcherId:iamStore.currentUserId,plate:v.plate}));if(duplicates.some(x=>x.id!==v.id))return {ok:false,errorCode:'plate-duplicated'};const item=VehicleAssembler.toEntityFromResource((await api.patchVehicle(v.id,VehicleAssembler.toResourceFromEntity(v))).data);upsert(vehicles,item);return {ok:true};}catch(e){errors.value.push(e);if(e.response?.status===409)await fetchVehicles();return {ok:false,errorCode:apiErrorCode(e)};}}
+    async function addDriver(d){const [first]=d.validate();if(first)return {ok:false,errorCode:first};try{if(DriverAssembler.toEntitiesFromResponse(await api.getDrivers({dispatcherId:iamStore.currentUserId,dni:d.dni})).length)return {ok:false,errorCode:'dni-duplicated'};const body=DriverAssembler.toResourceFromEntity(d);delete body.status;const item=DriverAssembler.toEntityFromResource((await api.createDriver(body)).data);upsert(drivers,item);return {ok:true};}catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}}
+    async function checkAvailability(vehicleId,driverId){const [v,d]=await Promise.all([findVehicleById(vehicleId),findDriverById(driverId)]);if(!v?.isAvailable)return {ok:false,errorCode:'vehicle-unavailable'};if(!d?.isAvailable)return {ok:false,errorCode:'driver-unavailable'};return {ok:true};}
     /** Marks resources as in route when the shipment starts. */
     const lockResourcesInRoute = (vehicleId, driverId) =>
         setResourcesStatus(vehicleId, VehicleStatus.IN_ROUTE, driverId, DriverStatus.ASSIGNED);
