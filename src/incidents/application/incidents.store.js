@@ -22,43 +22,7 @@ const useIncidentsStore=defineStore('incidents',()=>{
             return {ok:true,incident:created,duplicated};
         }catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}
     }
-        const notificationsStore = useNotificationsStore();
-        if (!shipment.acceptsTravelEvents) return {ok: false, errorCode: 'not-in-transit'};
-        const [firstError] = incident.validate();
-        if (firstError) return {ok: false, errorCode: firstError};
-        try {
-            const existingResponse = await incidentsApi.getIncidents({idempotencyKey: incident.idempotencyKey});
-            const [existing] = IncidentAssembler.toEntitiesFromResponse(existingResponse);
-            if (existing) return {ok: true, incident: existing, duplicated: true};
-            incident.shipmentId = shipment.id;
-            incident.reportedBy = iamStore.currentUserId;
-            const response = await incidentsApi.createIncident(IncidentAssembler.toResourceFromEntity(incident));
-            const created = IncidentAssembler.toEntityFromResource(response.data);
-            await shipmentsStore.applyIncidentDelay(shipment.id, created.estimatedDelayMinutes);
-            await notificationsStore.publish({
-                type: NotificationType.INCIDENT,
-                eventKey: `incident-${created.id}`,
-                recipientIds: [shipment.buyerId, shipment.dispatcherId],
-                shipmentId: shipment.id,
-                shipmentCode: shipment.code,
-                payload: {incidentType: created.type, estimatedDelayMinutes: created.estimatedDelayMinutes}
-            });
-            const current = incidentsByShipment.value[shipment.id] || [];
-            incidentsByShipment.value = {...incidentsByShipment.value, [shipment.id]: [created, ...current]};
-            return {ok: true, incident: created, duplicated: false};
-        } catch (error) {
-            errors.value.push(error);
-            return {ok: false, errorCode: 'network'};
-        }
-    }
-
-    /** Clears cached data when the session is closed. */
-    function reset() {
-        incidentsByShipment.value = {};
-        errors.value = [];
-    }
-
-    return {incidentsByShipment, errors, fetchIncidents, registerIncident, reset};
+    function reset(){generation++;incidentsByShipment.value={};errors.value=[];}
+    return {incidentsByShipment,errors,fetchIncidents,registerIncident,reset};
 });
-
 export default useIncidentsStore;
