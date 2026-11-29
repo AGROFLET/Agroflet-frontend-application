@@ -1,43 +1,7 @@
-import {defineStore} from "pinia";
-import {computed, ref} from "vue";
-import {FleetApi} from "../infrastructure/fleet-api.js";
-import {VehicleAssembler} from "../infrastructure/vehicle.assembler.js";
-import {DriverAssembler} from "../infrastructure/driver.assembler.js";
-import {VehicleStatus} from "../domain/model/vehicle-status.js";
-import {DriverStatus} from "../domain/model/driver.entity.js";
-import useIamStore from "../../iam/application/iam.store.js";
-
-const fleetApi = new FleetApi();
-
-/**
- * Result of a fleet use case.
- * @typedef {{ok: boolean, errorCode?: string}} FleetResult
- */
-
-/**
- * Application service store for the Fleet & Resource Management bounded context.
- * Vehicles and drivers are always scoped to the signed-in dispatcher.
- *
- * @returns {Object} Store state and actions.
- */
-const useFleetStore = defineStore('fleet', () => {
-    const iamStore = useIamStore();
-
-    /** @type {import('vue').Ref<import('../domain/model/vehicle.entity.js').Vehicle[]>} */
-    const vehicles = ref([]);
-    /** @type {import('vue').Ref<import('../domain/model/driver.entity.js').Driver[]>} */
-    const drivers = ref([]);
-    /** @type {import('vue').Ref<boolean>} */
-    const vehiclesLoaded = ref(false);
-    /** @type {import('vue').Ref<boolean>} */
-    const driversLoaded = ref(false);
-    /** @type {import('vue').Ref<Error[]>} */
-    const errors = ref([]);
-
-    /** @type {import('vue').ComputedRef<import('../domain/model/vehicle.entity.js').Vehicle[]>} */
-    const availableVehicles = computed(() => vehicles.value.filter(vehicle => vehicle.isAvailable));
-    /** @type {import('vue').ComputedRef<import('../domain/model/driver.entity.js').Driver[]>} */
-    const availableDrivers = computed(() => drivers.value.filter(driver => driver.isAvailable));
+import {defineStore} from 'pinia';
+import {computed,ref} from 'vue';
+import {FleetApi} from '../infrastructure/fleet-api.js';
+import {VehicleAssembler} from '../infrastructure/vehicle.assembler.js';
 
     /**
      * Loads the vehicles of the signed-in dispatcher (TS09).
