@@ -13,46 +13,10 @@ const useFleetStore=defineStore('fleet',()=>{
     function upsert(list,item){const i=list.value.findIndex(x=>x.id===item.id);if(i<0)list.value.push(item);else list.value[i]=item;}
     async function fetchVehicles(){const g=generation;try{const res=await api.getVehicles({dispatcherId:iamStore.currentUserId});if(g===generation)vehicles.value=VehicleAssembler.toEntitiesFromResponse(res);}catch(e){errors.value.push(e);}finally{if(g===generation)vehiclesLoaded.value=true;}}
     async function fetchDrivers(){const g=generation;try{const res=await api.getDrivers({dispatcherId:iamStore.currentUserId});if(g===generation)drivers.value=DriverAssembler.toEntitiesFromResponse(res);}catch(e){errors.value.push(e);}finally{if(g===generation)driversLoaded.value=true;}}
-        if (firstError) return {ok: false, errorCode: firstError};
-        try {
-            const duplicated = await fleetApi.getDrivers({dispatcherId: iamStore.currentUserId, dni: driver.dni});
-            if (DriverAssembler.toEntitiesFromResponse(duplicated).length) return {ok: false, errorCode: 'dni-duplicated'};
-            driver.dispatcherId = iamStore.currentUserId;
-            driver.status = DriverStatus.AVAILABLE;
-            const response = await fleetApi.createDriver(DriverAssembler.toResourceFromEntity(driver));
-            drivers.value.push(DriverAssembler.toEntityFromResource(response.data));
-            return {ok: true};
-        } catch (error) {
-            errors.value.push(error);
-            return {ok: false, errorCode: 'network'};
-        }
-    }
-
-    /**
-     * Fetches a driver by id (used by shipment details).
-     * @param {number} id - Driver identifier.
-     * @returns {Promise<?import('../domain/model/driver.entity.js').Driver>} Driver or null.
-     */
-    async function findDriverById(id) {
-        try {
-            const response = await fleetApi.getDriverById(id);
-            return DriverAssembler.toEntityFromResource(response.data);
-        } catch {
-            return null;
-        }
-    }
-
-    /**
-     * Fetches a vehicle by id (used by shipment details).
-     * @param {number} id - Vehicle identifier.
-     * @returns {Promise<?import('../domain/model/vehicle.entity.js').Vehicle>} Vehicle or null.
-     */
-    async function findVehicleById(id) {
-        try {
-            const response = await fleetApi.getVehicleById(id);
-            return VehicleAssembler.toEntityFromResource(response.data);
-        } catch {
-            return null;
+    async function fetchVehiclesByIds(ids){const unique=[...new Set(ids.filter(id=>id!=null))];if(!unique.length)return [];try{const chunks=[];for(let i=0;i<unique.length;i+=50)chunks.push(unique.slice(i,i+50));return (await Promise.all(chunks.map(async id=>VehicleAssembler.toEntitiesFromResponse(await api.getVehicles({id}))))).flat();}catch(e){errors.value.push(e);return [];}}
+    async function findVehicleById(id){try{return VehicleAssembler.toEntityFromResource((await api.getVehicleById(id)).data);}catch{return null;}}
+    async function findDriverById(id){try{return DriverAssembler.toEntityFromResource((await api.getDriverById(id)).data);}catch{return null;}}
+    async function addVehicle(v){const [first]=v.validate();if(first)return {ok:false,errorCode:first};try{if(VehicleAssembler.toEntitiesFromResponse(await api.getVehicles({dispatcherId:iamStore.currentUserId,plate:v.plate})).length)return {ok:false,errorCode:'plate-duplicated'};const body=VehicleAssembler.toResourceFromEntity(v);delete body.status;const item=VehicleAssembler.toEntityFromResource((await api.createVehicle(body)).data);upsert(vehicles,item);return {ok:true};}catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}}
         }
     }
 
