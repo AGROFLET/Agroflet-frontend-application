@@ -1,34 +1,13 @@
-import {defineStore} from "pinia";
-import {computed, ref} from "vue";
-import {IncidentsApi} from "../infrastructure/incidents-api.js";
-import {NotificationAssembler} from "../infrastructure/notification.assembler.js";
-import useIamStore from "../../iam/application/iam.store.js";
-
-const incidentsApi = new IncidentsApi();
-
-/**
- * Application service store for alerts (US19, US20).
- * Notifications are only addressed to the participants of the shipment and never duplicated per event.
- *
- * @returns {Object} Store state and actions.
- */
-const useNotificationsStore = defineStore('notifications', () => {
-    const iamStore = useIamStore();
-
-    /** @type {import('vue').Ref<import('../domain/model/notification.entity.js').Notification[]>} */
-    const notifications = ref([]);
-    /** @type {import('vue').Ref<boolean>} */
-    const notificationsLoaded = ref(false);
-    /** @type {import('vue').Ref<Error[]>} */
-    const errors = ref([]);
-
-    /** @type {import('vue').ComputedRef<number>} */
-    const unreadCount = computed(() => notifications.value.filter(notification => !notification.isRead).length);
-
-    /**
-     * Loads the notifications of the signed-in user (TS15).
-     * @returns {Promise<void>}
-     */
+import {defineStore} from 'pinia';
+import {computed,ref,watch} from 'vue';
+import {IncidentsApi} from '../infrastructure/incidents-api.js';
+import {NotificationAssembler} from '../infrastructure/notification.assembler.js';
+import useIamStore from '../../iam/application/iam.store.js';
+const api=new IncidentsApi();
+const useNotificationsStore=defineStore('notifications',()=>{
+    const iamStore=useIamStore(),notifications=ref([]),notificationsLoaded=ref(false),errors=ref([]);
+    const unreadCount=computed(()=>notifications.value.filter(n=>!n.isRead).length);let timer=null,seq=0;
+    async function fetchNotifications(){
     async function fetchNotifications() {
         if (!iamStore.currentUserId) return;
         try {
