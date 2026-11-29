@@ -11,36 +11,17 @@ const useIncidentsStore=defineStore('incidents',()=>{
     async function fetchIncidents(id){const g=generation;try{const list=IncidentAssembler.toEntitiesFromResponse(await api.getIncidents({shipmentId:id}));if(g===generation)incidentsByShipment.value={...incidentsByShipment.value,[id]:list};return list;}catch(e){errors.value.push(e);return [];}}
     async function registerIncident(shipment,incident){
         if(!shipment.acceptsTravelEvents)return {ok:false,errorCode:'not-in-transit'};
-    const incidentsByShipment = ref({});
-    /** @type {import('vue').Ref<Error[]>} */
-    const errors = ref([]);
-
-    /**
-     * Loads the incidents of a shipment ordered by date, newest first (US14, TS08).
-     * @param {number} shipmentId - Shipment identifier.
-     * @returns {Promise<import('../domain/model/incident.entity.js').Incident[]>} Incidents (empty when none).
-     */
-    async function fetchIncidents(shipmentId) {
-        try {
-            const response = await incidentsApi.getIncidents({shipmentId});
-            const incidents = IncidentAssembler.toEntitiesFromResponse(response);
-            incidentsByShipment.value = {...incidentsByShipment.value, [shipmentId]: incidents};
-            return incidents;
-        } catch (error) {
-            errors.value.push(error);
-            return [];
-        }
+        const [first]=incident.validate();if(first)return {ok:false,errorCode:first};
+        incident.shipmentId=shipment.id;
+        try{
+            const {data}=await api.createIncident(IncidentAssembler.toResourceFromEntity(incident));
+            const created=IncidentAssembler.toEntityFromResource(data.incident);const current=incidentsByShipment.value[shipment.id]||[];const duplicated=current.some(x=>x.id===created.id);
+            incidentsByShipment.value={...incidentsByShipment.value,[shipment.id]:[created,...current.filter(x=>x.id!==created.id)].sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt))};
+            // Server already updated ETA and generated notifications. Never reapply the delay.
+            await Promise.allSettled([useShipmentsStore().fetchShipmentById(shipment.id),useNotificationsStore().fetchNotifications()]);
+            return {ok:true,incident:created,duplicated};
+        }catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}
     }
-
-    /**
-     * Registers an incident on an in-transit shipment (US13, TS07).
-     * A retry with the same idempotency key returns the existing incident without adding the delay again.
-     * @param {import('../../shipments/domain/model/shipment.entity.js').Shipment} shipment - Shipment.
-     * @param {import('../domain/model/incident.entity.js').Incident} incident - Incident draft.
-     * @returns {Promise<IncidentResult>} Result.
-     */
-    async function registerIncident(shipment, incident) {
-        const shipmentsStore = useShipmentsStore();
         const notificationsStore = useNotificationsStore();
         if (!shipment.acceptsTravelEvents) return {ok: false, errorCode: 'not-in-transit'};
         const [firstError] = incident.validate();
