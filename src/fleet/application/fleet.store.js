@@ -20,45 +20,9 @@ const useFleetStore=defineStore('fleet',()=>{
     async function updateVehicle(v){const [first]=v.validate();if(first)return {ok:false,errorCode:first};try{const duplicates=VehicleAssembler.toEntitiesFromResponse(await api.getVehicles({dispatcherId:iamStore.currentUserId,plate:v.plate}));if(duplicates.some(x=>x.id!==v.id))return {ok:false,errorCode:'plate-duplicated'};const item=VehicleAssembler.toEntityFromResource((await api.patchVehicle(v.id,VehicleAssembler.toResourceFromEntity(v))).data);upsert(vehicles,item);return {ok:true};}catch(e){errors.value.push(e);if(e.response?.status===409)await fetchVehicles();return {ok:false,errorCode:apiErrorCode(e)};}}
     async function addDriver(d){const [first]=d.validate();if(first)return {ok:false,errorCode:first};try{if(DriverAssembler.toEntitiesFromResponse(await api.getDrivers({dispatcherId:iamStore.currentUserId,dni:d.dni})).length)return {ok:false,errorCode:'dni-duplicated'};const body=DriverAssembler.toResourceFromEntity(d);delete body.status;const item=DriverAssembler.toEntityFromResource((await api.createDriver(body)).data);upsert(drivers,item);return {ok:true};}catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}}
     async function checkAvailability(vehicleId,driverId){const [v,d]=await Promise.all([findVehicleById(vehicleId),findDriverById(driverId)]);if(!v?.isAvailable)return {ok:false,errorCode:'vehicle-unavailable'};if(!d?.isAvailable)return {ok:false,errorCode:'driver-unavailable'};return {ok:true};}
-    /** Marks resources as in route when the shipment starts. */
-    const lockResourcesInRoute = (vehicleId, driverId) =>
-        setResourcesStatus(vehicleId, VehicleStatus.IN_ROUTE, driverId, DriverStatus.ASSIGNED);
-    /** Releases resources when the shipment is delivered or cancelled. */
-    const releaseResources = (vehicleId, driverId) =>
-        setResourcesStatus(vehicleId, VehicleStatus.AVAILABLE, driverId, DriverStatus.AVAILABLE);
-
-    /** Clears the cached fleet (on sign-out). */
-    function reset() {
-        vehicles.value = [];
-        drivers.value = [];
-        vehiclesLoaded.value = false;
-        driversLoaded.value = false;
-        errors.value = [];
-    }
-
-    return {
-        vehicles,
-        drivers,
-        vehiclesLoaded,
-        driversLoaded,
-        errors,
-        availableVehicles,
-        availableDrivers,
-        fetchVehicles,
-        fetchVehiclesByIds,
-        getVehicleById,
-        addVehicle,
-        updateVehicle,
-        fetchDrivers,
-        addDriver,
-        findDriverById,
-        findVehicleById,
-        checkAvailability,
-        reserveResources,
-        lockResourcesInRoute,
-        releaseResources,
-        reset
-    };
+    // Compatibility hooks now refresh only. Operational status belongs to shipment domain events.
+    async function refreshResources(){await Promise.allSettled([fetchVehicles(),fetchDrivers()]);}
+    function reset(){generation++;vehicles.value=[];drivers.value=[];vehiclesLoaded.value=false;driversLoaded.value=false;errors.value=[];}
+    return {vehicles,drivers,vehiclesLoaded,driversLoaded,errors,availableVehicles,availableDrivers,fetchVehicles,fetchVehiclesByIds,getVehicleById,addVehicle,updateVehicle,fetchDrivers,addDriver,findDriverById,findVehicleById,checkAvailability,reserveResources:refreshResources,lockResourcesInRoute:refreshResources,releaseResources:refreshResources,reset};
 });
-
 export default useFleetStore;
