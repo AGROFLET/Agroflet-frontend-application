@@ -5,46 +5,10 @@ import {VehicleAssembler} from '../infrastructure/vehicle.assembler.js';
 import {DriverAssembler} from '../infrastructure/driver.assembler.js';
 import useIamStore from '../../iam/application/iam.store.js';
 import {apiErrorCode} from '../../shared/infrastructure/base-api.js';
-    /**
-     * Registers a vehicle (US05). Rejects duplicated plates in the dispatcher scope and invalid data.
-     * @param {import('../domain/model/vehicle.entity.js').Vehicle} vehicle - New vehicle.
-     * @returns {Promise<FleetResult>} Result.
-     */
-    async function addVehicle(vehicle) {
-        const [firstError] = vehicle.validate();
-        if (firstError) return {ok: false, errorCode: firstError};
-        try {
-            const duplicated = await fleetApi.getVehicles({dispatcherId: iamStore.currentUserId, plate: vehicle.plate});
-            if (VehicleAssembler.toEntitiesFromResponse(duplicated).length) return {ok: false, errorCode: 'plate-duplicated'};
-            vehicle.dispatcherId = iamStore.currentUserId;
-            vehicle.status = VehicleStatus.AVAILABLE;
-            const response = await fleetApi.createVehicle(VehicleAssembler.toResourceFromEntity(vehicle));
-            vehicles.value.push(VehicleAssembler.toEntityFromResource(response.data));
-            return {ok: true};
-        } catch (error) {
-            errors.value.push(error);
-            return {ok: false, errorCode: 'network'};
-        }
-    }
-
-    /**
-     * Updates a vehicle of the dispatcher scope (US06, TS19, TS25).
-     * Status changes are only allowed between available and under maintenance without an active reservation,
-     * and the capacity cannot change while a shipment holds the vehicle.
-     * @param {import('../domain/model/vehicle.entity.js').Vehicle} vehicle - Vehicle with changes.
-     * @returns {Promise<FleetResult>} Result.
-     */
-    async function updateVehicle(vehicle) {
-        const [firstError] = vehicle.validate();
-        if (firstError) return {ok: false, errorCode: firstError};
-        try {
-            const currentResponse = await fleetApi.getVehicleById(vehicle.id);
-            const current = VehicleAssembler.toEntityFromResource(currentResponse.data);
-            if (current.dispatcherId !== iamStore.currentUserId) return {ok: false, errorCode: 'not-found'};
-            if (current.status !== vehicle.status && !current.canChangeStatusTo(vehicle.status)) {
-                return {ok: false, errorCode: 'status-locked'};
-            }
-            if (current.isLockedByShipment && current.capacityTons !== vehicle.capacityTons) {
+const api=new FleetApi();
+const useFleetStore=defineStore('fleet',()=>{
+    const iamStore=useIamStore(),vehicles=ref([]),drivers=ref([]),vehiclesLoaded=ref(false),driversLoaded=ref(false),errors=ref([]);let generation=0;
+    const availableVehicles=computed(()=>vehicles.value.filter(v=>v.isAvailable)),availableDrivers=computed(()=>drivers.value.filter(d=>d.isAvailable));
                 return {ok: false, errorCode: 'capacity-locked'};
             }
             if (current.plate !== vehicle.plate) {
