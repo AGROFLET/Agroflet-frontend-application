@@ -1,44 +1,26 @@
-import axios from "axios";
-import {iamInterceptor} from "../../iam/infrastructure/iam.interceptor.js";
-
-const platformApi = import.meta.env.VITE_AGROFLET_PLATFORM_API_URL;
-
-/**
- * Shared infrastructure base class that configures the HTTP client
- * used by every bounded context to reach the AgroFlet Platform API.
- *
- * @class BaseApi
- */
+import axios from 'axios';
+import {iamInterceptor} from '../../iam/infrastructure/iam.interceptor.js';
+import {clearSession} from '../../iam/infrastructure/session.storage.js';
+const platformApi=import.meta.env.VITE_AGROFLET_PLATFORM_API_URL;
+export function apiErrorCode(error){
+    const status=error?.response?.status;
+    return error?.response?.data?.code || ({400:'validation-error',401:'invalid-credentials',403:'forbidden',404:'not-found',409:'concurrent-update-retry',429:'rate-limit',503:'network'}[status]) || 'network';
+}
 export class BaseApi {
-    /**
-     * @private
-     * Axios HTTP client instance
-     * @type {import('axios').AxiosInstance}
-     */
     #http;
-
-    /**
-     * Initializes the Axios HTTP client with the base URL from environment variables
-     * and registers the IAM interceptor that attaches the bearer token.
-     */
-    constructor() {
-        this.#http = axios.create({
-            baseURL: platformApi,
-            timeout: 10000,
-            // Repeated keys (id=1&id=2) instead of id[]=1, as expected by json-server and ASP.NET Core.
-            paramsSerializer: {indexes: null},
-            headers: {
-                'Content-Type': 'application/json'
-            },
-        });
+    constructor(){
+        this.#http=axios.create({baseURL:platformApi,timeout:60000,paramsSerializer:{indexes:null},headers:{'Content-Type':'application/json'}});
         this.#http.interceptors.request.use(iamInterceptor);
+        this.#http.interceptors.response.use(response=>response,error=>{
+            error.code=apiErrorCode(error);
+            const url=String(error.config?.url||'');
+            const authorization=error.config?.headers?.Authorization||error.config?.headers?.authorization;
+            if(error.response?.status===401 && authorization && !url.startsWith('/auth/') && typeof window!=='undefined'){
+                clearSession();
+                window.location.replace(`${import.meta.env.BASE_URL}iam/sign-in`);
+            }
+            return Promise.reject(error);
+        });
     }
-
-    /**
-     * Returns the configured Axios HTTP client.
-     * @returns {import('axios').AxiosInstance}
-     */
-    get http() {
-        return this.#http;
-    }
+    get http(){return this.#http;}
 }

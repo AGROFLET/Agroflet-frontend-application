@@ -1,102 +1,34 @@
-import {defineStore} from "pinia";
-import {ref} from "vue";
-import {TrackingApi} from "../infrastructure/tracking-api.js";
-import {ReportedPositionAssembler} from "../infrastructure/reported-position.assembler.js";
-import {PlannedRoute} from "../domain/model/planned-route.entity.js";
-import useIamStore from "../../iam/application/iam.store.js";
-import useShipmentsStore from "../../shipments/application/shipments.store.js";
-
-const trackingApi = new TrackingApi();
-
-/**
- * Application service store for geographic information (US17, US18, US32).
- *
- * @returns {Object} Store state and actions.
- */
-const useTrackingStore = defineStore('tracking', () => {
-    const iamStore = useIamStore();
-
-    /** @type {import('vue').Ref<Object<number, import('../domain/model/reported-position.entity.js').ReportedPosition[]>>} */
-    const positionsByShipment = ref({});
-    /** @type {import('vue').Ref<Error[]>} */
-    const errors = ref([]);
-
-    /**
-     * Loads the reported positions of one or many shipments, oldest first.
-     * @param {number[]} shipmentIds - Shipment identifiers.
-     * @returns {Promise<void>}
-     */
-    async function fetchPositions(shipmentIds) {
-        const ids = [...new Set(shipmentIds)];
-        if (!ids.length) return;
-        try {
-            const response = await trackingApi.getPositions(ids);
-            const positions = ReportedPositionAssembler.toEntitiesFromResponse(response);
-            const grouped = Object.fromEntries(ids.map(id => [id, []]));
-            positions.forEach(position => grouped[position.shipmentId]?.push(position));
-            positionsByShipment.value = {...positionsByShipment.value, ...grouped};
-        } catch (error) {
-            errors.value.push(error);
-        }
+import {defineStore} from 'pinia';
+import {ref} from 'vue';
+import {TrackingApi} from '../infrastructure/tracking-api.js';
+import {ReportedPositionAssembler} from '../infrastructure/reported-position.assembler.js';
+import {PlannedRoute} from '../domain/model/planned-route.entity.js';
+import useIamStore from '../../iam/application/iam.store.js';
+import useShipmentsStore from '../../shipments/application/shipments.store.js';
+import {apiErrorCode} from '../../shared/infrastructure/base-api.js';
+const api=new TrackingApi();
+const useTrackingStore=defineStore('tracking',()=>{
+    const iamStore=useIamStore(),positionsByShipment=ref({}),routes=ref({}),errors=ref([]);
+    const routeRequests=new Map(),pendingEvents=new Map();let generation=0;
+    async function fetchRoute(id){
+        if(routeRequests.has(id))return routeRequests.get(id);
+        const g=generation;const p=(async()=>{try{const {data}=await api.getPlannedRoute(id);if(g===generation)routes.value={...routes.value,[id]:data};}catch(e){if(g===generation){errors.value.push(e);routes.value={...routes.value,[id]:{status:'unavailable',reason:'network'}};}}finally{if(g===generation)routeRequests.delete(id);}})();routeRequests.set(id,p);return p;
     }
-
-    /**
-     * @param {number} shipmentId - Shipment identifier.
-     * @returns {?import('../domain/model/reported-position.entity.js').ReportedPosition} Last reported position or null.
-     */
-    function getLastPosition(shipmentId) {
-        const positions = positionsByShipment.value[shipmentId] || [];
-        return positions.length ? positions[positions.length - 1] : null;
+    async function fetchPositions(shipmentIds){
+        const ids=[...new Set(shipmentIds)];if(!ids.length)return;const g=generation,actor=iamStore.currentUserId;
+        try{const response=await api.getPositions(ids);if(g!==generation||actor!==iamStore.currentUserId)return;const grouped=Object.fromEntries(ids.map(id=>[id,[]]));for(const p of ReportedPositionAssembler.toEntitiesFromResponse(response))grouped[p.shipmentId]?.push(p);positionsByShipment.value={...positionsByShipment.value,...grouped};}catch(e){if(g===generation)errors.value.push(e);}
+        if(g===generation)await Promise.allSettled(ids.filter(id=>!routes.value[id]||routes.value[id].status==='unavailable').map(fetchRoute));
     }
-
-    /**
-     * Builds the planned route of a shipment from its georeferenced origin and destination (US18).
-     * @param {import('../../shipments/domain/model/shipment.entity.js').Shipment} shipment - Shipment.
-     * @returns {PlannedRoute} Planned route (isAvailable is false when a point is missing).
-     */
-    function getPlannedRoute(shipment) {
-        const shipmentsStore = useShipmentsStore();
-        const toPoint = location => location ? {latitude: location.latitude, longitude: location.longitude, label: location.label} : null;
-        return new PlannedRoute({
-            origin: toPoint(shipmentsStore.getLocationById(shipment.originId)),
-            destination: toPoint(shipmentsStore.getLocationById(shipment.destinationId))
-        });
+    function getLastPosition(id){return (positionsByShipment.value[id]||[]).at(-1)||null;}
+    function getPlannedRoute(s){const store=useShipmentsStore();const toPoint=l=>l?{latitude:l.latitude,longitude:l.longitude,label:l.label}:null;return new PlannedRoute({origin:toPoint(store.getLocationById(s.originId)),destination:toPoint(store.getLocationById(s.destinationId)),...routes.value[s.id]});}
+    async function registerPosition(s,p){
+        if(!s.acceptsTravelEvents)return {ok:false,errorCode:'not-in-transit'};const [first]=p.validate();if(first)return {ok:false,errorCode:first};
+        p.shipmentId=s.id;const key=JSON.stringify([iamStore.currentUserId,s.id,p.latitude,p.longitude,p.reportedAt,p.source,(p.note||'').trim()]);
+        if(!pendingEvents.has(key))pendingEvents.set(key,globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        p.eventId=pendingEvents.get(key);
+        try{const created=ReportedPositionAssembler.toEntityFromResource((await api.createPosition(ReportedPositionAssembler.toResourceFromEntity(p))).data);const current=(positionsByShipment.value[s.id]||[]).filter(x=>x.id!==created.id);positionsByShipment.value={...positionsByShipment.value,[s.id]:[...current,created].sort((a,b)=>Date.parse(a.reportedAt)-Date.parse(b.reportedAt)||a.id-b.id)};pendingEvents.delete(key);await useShipmentsStore().fetchShipmentById(s.id);return {ok:true};}catch(e){errors.value.push(e);return {ok:false,errorCode:apiErrorCode(e)};}
     }
-
-    /**
-     * Registers a received position on an in-transit shipment (US32, TS26).
-     * @param {import('../../shipments/domain/model/shipment.entity.js').Shipment} shipment - Shipment.
-     * @param {import('../domain/model/reported-position.entity.js').ReportedPosition} position - Position draft.
-     * @returns {Promise<{ok: boolean, errorCode?: string}>} Result.
-     */
-    async function registerPosition(shipment, position) {
-        const shipmentsStore = useShipmentsStore();
-        if (!shipment.acceptsTravelEvents) return {ok: false, errorCode: 'not-in-transit'};
-        const [firstError] = position.validate();
-        if (firstError) return {ok: false, errorCode: firstError};
-        try {
-            position.shipmentId = shipment.id;
-            position.recordedBy = iamStore.currentUserId;
-            const response = await trackingApi.createPosition(ReportedPositionAssembler.toResourceFromEntity(position));
-            const created = ReportedPositionAssembler.toEntityFromResource(response.data);
-            const current = positionsByShipment.value[shipment.id] || [];
-            const positions = [...current, created].sort((a, b) => new Date(a.reportedAt) - new Date(b.reportedAt));
-            positionsByShipment.value = {...positionsByShipment.value, [shipment.id]: positions};
-            await shipmentsStore.touchShipment(shipment.id);
-            return {ok: true};
-        } catch (error) {
-            errors.value.push(error);
-            return {ok: false, errorCode: 'network'};
-        }
-    }
-
-    /** Clears cached data when the session is closed. */
-    function reset() {
-        positionsByShipment.value = {};
-        errors.value = [];
-    }
-
-    return {positionsByShipment, errors, fetchPositions, getLastPosition, getPlannedRoute, registerPosition, reset};
+    function reset(){generation++;positionsByShipment.value={};routes.value={};errors.value=[];routeRequests.clear();pendingEvents.clear();}
+    return {positionsByShipment,routes,errors,fetchPositions,getLastPosition,getPlannedRoute,registerPosition,reset};
 });
-
 export default useTrackingStore;

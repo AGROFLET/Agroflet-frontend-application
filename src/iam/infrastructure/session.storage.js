@@ -1,30 +1,11 @@
-/**
- * Browser persistence for the IAM session, so a page reload keeps the user signed in
- * until the token expires.
- */
-const SESSION_KEY = 'agroflet.session';
-
-/**
- * @param {{userId: number, accessToken: string, expiresAt: number}} session - Session to persist.
- */
-export function saveSession(session) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-}
-
-/**
- * @returns {?{userId: number, accessToken: string, expiresAt: number}} Stored session when still valid.
- */
-export function loadSession() {
+const SESSION_KEY='agroflet.session';
+export function saveSession(session){localStorage.setItem(SESSION_KEY,JSON.stringify(session));}
+export function clearSession(){localStorage.removeItem(SESSION_KEY);}
+export function loadSession(){
     try {
-        const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-        if (!session || !session.accessToken || session.expiresAt < Date.now()) return null;
-        return session;
-    } catch {
-        return null;
-    }
-}
-
-/** Removes the stored session (US03). */
-export function clearSession() {
-    localStorage.removeItem(SESSION_KEY);
+        const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');
+        if(!s)return null;
+        if(typeof s.accessToken!=='string'||s.accessToken.split('.').length!==3||!Number.isFinite(s.expiresAt)||s.expiresAt<=Date.now()){clearSession();return null;}
+        return s;
+    }catch{clearSession();return null;}
 }
